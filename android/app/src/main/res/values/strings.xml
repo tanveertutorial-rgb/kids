@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">Focus Pulse Shield</string>
+    <string name="accessibility_service_description">Focus Pulse uses Accessibility permissions to detect and navigate away from addictive short-form content (YouTube Shorts &amp; Instagram Reels), helping you maintain deep focus.</string>
+
+</resources>
