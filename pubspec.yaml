@@ -56,3 +56,6 @@ flutter:
   assets:
     - assets/images/app_icon.png
     - assets/images/hero_illustration.png
+    - assets/images/owl_mascot_3d.png
+    - assets/images/lock_3d.png
+    - assets/images/bolt_3d.png

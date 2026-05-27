@@ -42,14 +42,21 @@ class ShortsBlockerApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           title: 'Focus Pulse',
           theme: ThemeData(
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF0D0D12),
-            primaryColor: const Color(0xFF6C63FF),
+            brightness: Brightness.light,
+            scaffoldBackgroundColor: const Color(0xFFFAF9F6),
+            primaryColor: const Color(0xFF58CC02),
             useMaterial3: true,
-            textTheme: GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme),
+            textTheme: GoogleFonts.outfitTextTheme(
+              ThemeData.light().textTheme.copyWith(
+                titleLarge: const TextStyle(color: Color(0xFF3C3C3C), fontWeight: FontWeight.bold),
+                bodyLarge: const TextStyle(color: Color(0xFF777777)),
+                bodyMedium: const TextStyle(color: Color(0xFF777777)),
+              ),
+            ),
             colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF6C63FF),
-              brightness: Brightness.dark,
+              seedColor: const Color(0xFF58CC02),
+              brightness: Brightness.light,
+              primary: const Color(0xFF58CC02),
             ),
           ),
           home: HomeScreen(purchaseService: purchaseService),

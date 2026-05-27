@@ -7,15 +7,44 @@ import 'package:flutter/foundation.dart';
 import 'stats_service.dart';
 
 class AccessibilityServiceManager {
-  static const String _isBlockingEnabledKey = 'is_blocking_enabled';
-  static const String _isYoutubeShieldKey = 'is_youtube_shield_active';
-  static const String _isInstagramShieldKey = 'is_instagram_shield_active';
-  static const String _isFacebookShieldKey = 'is_facebook_shield_active';
-  static const String _isTikTokShieldKey = 'is_tiktok_shield_active';
-  static const String _isSnapchatShieldKey = 'is_snapchat_shield_active';
-  static const String _isLinkedinShieldKey = 'is_linkedin_shield_active';
-  static const String _curiousEndTimeKey = 'curious_mode_end_time';
-  static const String _blockDelaySecondsKey = 'block_delay_seconds';
+  static const String _isBlockingEnabledKey    = 'is_blocking_enabled';
+  static const String _isYoutubeShieldKey       = 'is_youtube_shield_active';
+  static const String _isInstagramShieldKey     = 'is_instagram_shield_active';
+  static const String _isFacebookShieldKey      = 'is_facebook_shield_active';
+  static const String _isTikTokShieldKey        = 'is_tiktok_shield_active';
+  static const String _isSnapchatShieldKey      = 'is_snapchat_shield_active';
+  static const String _isLinkedinShieldKey      = 'is_linkedin_shield_active';
+  static const String _curiousEndTimeKey        = 'curious_mode_end_time';
+  static const String _blockDelaySecondsKey     = 'block_delay_seconds';
+  static const String _isBrowserProtectionKey  = 'is_browser_protection_enabled';
+
+  // ─── Browser packages we monitor for URL-bar changes ─────────────────────
+  static const Set<String> _browserPackages = {
+    'com.android.chrome',
+    'com.chrome.beta',
+    'com.chrome.dev',
+    'org.mozilla.firefox',
+    'org.mozilla.focus',
+    'com.sec.android.app.sbrowser',        // Samsung Internet
+    'com.microsoft.emmx',                  // Edge
+    'com.opera.browser',
+    'com.brave.browser',
+    'com.duckduckgo.mobile.android',
+  };
+
+  // ─── Blocked domain keywords mapped to each shield pref key ──────────────
+  static const Map<String, String> _domainToShieldKey = {
+    'youtube.com':     'is_youtube_shield_active',
+    'youtu.be':        'is_youtube_shield_active',
+    'instagram.com':   'is_instagram_shield_active',
+    'tiktok.com':      'is_tiktok_shield_active',
+    'vm.tiktok.com':   'is_tiktok_shield_active',
+    'facebook.com':    'is_facebook_shield_active',
+    'fb.com':          'is_facebook_shield_active',
+    'fb.watch':        'is_facebook_shield_active',
+    'snapchat.com':    'is_snapchat_shield_active',
+    'linkedin.com':    'is_linkedin_shield_active',
+  };
 
   StreamSubscription<AccessibilityEvent>? _subscription;
   Timer? _blockTimer;
@@ -31,16 +60,24 @@ class AccessibilityServiceManager {
     if (!isServiceEnabled) return;
 
     final prefs = await SharedPreferences.getInstance();
-    
+
     _subscription?.cancel();
     _subscription = FlutterAccessibilityService.accessStream.listen((event) async {
       final packageName = event.packageName ?? '';
-      final bool isYoutube = packageName == 'com.google.android.youtube';
+
+      // ── Browser Bypass Protection ─────────────────────────────────────────
+      if (_browserPackages.contains(packageName)) {
+        await _handleBrowserEvent(event, packageName, prefs);
+        return;
+      }
+
+      // ── App-level blocking (original logic) ───────────────────────────────
+      final bool isYoutube   = packageName == 'com.google.android.youtube';
       final bool isInstagram = packageName == 'com.instagram.android';
-      final bool isFacebook = packageName == 'com.facebook.katana' || packageName == 'com.facebook.lite';
-      final bool isTikTok = packageName == 'com.zhiliaoapp.musically' || packageName == 'com.ss.android.ugc.aweme';
-      final bool isSnapchat = packageName == 'com.snapchat.android';
-      final bool isLinkedin = packageName == 'com.linkedin.android';
+      final bool isFacebook  = packageName == 'com.facebook.katana' || packageName == 'com.facebook.lite';
+      final bool isTikTok    = packageName == 'com.zhiliaoapp.musically' || packageName == 'com.ss.android.ugc.aweme';
+      final bool isSnapchat  = packageName == 'com.snapchat.android';
+      final bool isLinkedin  = packageName == 'com.linkedin.android';
 
       final bool isMonitoredApp = isYoutube || isInstagram || isFacebook || isTikTok || isSnapchat || isLinkedin;
 
@@ -58,7 +95,7 @@ class AccessibilityServiceManager {
       // Check Global Blocker
       bool isEnabled = prefs.getBool(_isBlockingEnabledKey) ?? true;
       if (!isEnabled) return;
-      
+
       // Check Curious Mode (Break)
       final int endTime = prefs.getInt(_curiousEndTimeKey) ?? 0;
       if (DateTime.now().millisecondsSinceEpoch < endTime) {
@@ -69,56 +106,44 @@ class AccessibilityServiceManager {
 
       bool shouldBlock = false;
       String appType = 'other';
-      final text = event.text?.toLowerCase() ?? '';
+      final text   = event.text?.toLowerCase() ?? '';
       final nodeId = event.nodeId?.toLowerCase() ?? '';
 
-      // YouTube Detection
       if (isYoutube) {
-        final bool isYoutubeShield = prefs.getBool(_isYoutubeShieldKey) ?? true;
-        if (!isYoutubeShield) return;
+        if (!(prefs.getBool(_isYoutubeShieldKey) ?? true)) return;
         appType = 'youtube';
-        final List<String> youtubeIdentifiers = ['shorts', 'reel_player', 'shorts_player', 'reel_container', 'reel_recycler'];
-        if (youtubeIdentifiers.any((id) => text.contains(id) || nodeId.contains(id))) shouldBlock = true;
+        final ids = ['shorts', 'reel_player', 'shorts_player', 'reel_container', 'reel_recycler'];
+        if (ids.any((id) => text.contains(id) || nodeId.contains(id))) shouldBlock = true;
       }
 
-      // Instagram Detection
       if (isInstagram) {
-        final bool isInstagramShield = prefs.getBool(_isInstagramShieldKey) ?? true;
-        if (!isInstagramShield) return;
+        if (!(prefs.getBool(_isInstagramShieldKey) ?? true)) return;
         appType = 'instagram';
-        final List<String> instagramIdentifiers = ['reels', 'clips', 'clips_viewer', 'clips_video_container', 'reels_tab_layout'];
-        if (instagramIdentifiers.any((id) => text.contains(id) || nodeId.contains(id))) shouldBlock = true;
+        final ids = ['reels', 'clips', 'clips_viewer', 'clips_video_container', 'reels_tab_layout'];
+        if (ids.any((id) => text.contains(id) || nodeId.contains(id))) shouldBlock = true;
       }
 
-      // Facebook Detection
       if (isFacebook) {
-        final bool isFacebookShield = prefs.getBool(_isFacebookShieldKey) ?? true;
-        if (!isFacebookShield) return;
+        if (!(prefs.getBool(_isFacebookShieldKey) ?? true)) return;
         appType = 'facebook';
-        final List<String> facebookIdentifiers = ['reel', 'reel_player', 'short_video', 'reels_tray', 'reels_video_view'];
-        if (facebookIdentifiers.any((id) => text.contains(id) || nodeId.contains(id))) shouldBlock = true;
+        final ids = ['reel', 'reel_player', 'short_video', 'reels_tray', 'reels_video_view'];
+        if (ids.any((id) => text.contains(id) || nodeId.contains(id))) shouldBlock = true;
       }
 
-      // TikTok Detection
       if (isTikTok) {
-        final bool isTikTokShield = prefs.getBool(_isTikTokShieldKey) ?? true;
-        if (!isTikTokShield) return;
+        if (!(prefs.getBool(_isTikTokShieldKey) ?? true)) return;
         appType = 'tiktok';
-        shouldBlock = true; 
+        shouldBlock = true;
       }
 
-      // Snapchat Detection
       if (isSnapchat) {
-        final bool isSnapchatShield = prefs.getBool(_isSnapchatShieldKey) ?? true;
-        if (!isSnapchatShield) return;
+        if (!(prefs.getBool(_isSnapchatShieldKey) ?? true)) return;
         appType = 'snapchat';
         if (text.contains('spotlight') || nodeId.contains('spotlight')) shouldBlock = true;
       }
 
-      // LinkedIn Detection
       if (isLinkedin) {
-        final bool isLinkedinShield = prefs.getBool(_isLinkedinShieldKey) ?? true;
-        if (!isLinkedinShield) return;
+        if (!(prefs.getBool(_isLinkedinShieldKey) ?? true)) return;
         appType = 'linkedin';
         if (text.contains('video') || nodeId.contains('video')) shouldBlock = true;
       }
@@ -135,11 +160,76 @@ class AccessibilityServiceManager {
             });
           }
         }
-      } else {
-        // IMPORTANT: We only cancel the timer if the user HAS NATURALLY transitioned away from a blocked app.
-        // If they are still in a social media app but the UI is noisy, we let the timer complete.
       }
     });
+  }
+
+  // ─── Browser Bypass Protection Logic ─────────────────────────────────────
+  Future<void> _handleBrowserEvent(
+    AccessibilityEvent event,
+    String packageName,
+    SharedPreferences prefs,
+  ) async {
+    // Only check if browser protection is enabled globally
+    final bool browserProtectionEnabled = prefs.getBool(_isBrowserProtectionKey) ?? true;
+    if (!browserProtectionEnabled) return;
+
+    // Respect global blocker and Curious Mode
+    final bool isEnabled = prefs.getBool(_isBlockingEnabledKey) ?? true;
+    if (!isEnabled) return;
+
+    final int endTime = prefs.getInt(_curiousEndTimeKey) ?? 0;
+    if (DateTime.now().millisecondsSinceEpoch < endTime) return;
+
+    // Extract the URL text. Browsers fire TYPE_WINDOW_CONTENT_CHANGED events
+    // when the URL bar changes. We check the event text and node content.
+    final String rawText = (event.text ?? '').toLowerCase().trim();
+    if (rawText.isEmpty) return;
+
+    // Match against blocked domains
+    String? blockedDomainShieldKey;
+    String? matchedDomain;
+
+    for (final entry in _domainToShieldKey.entries) {
+      if (rawText.contains(entry.key)) {
+        // Check if that specific shield is active
+        final bool shieldActive = prefs.getBool(entry.value) ?? true;
+        if (shieldActive) {
+          blockedDomainShieldKey = entry.value;
+          matchedDomain = entry.key;
+          break;
+        }
+      }
+    }
+
+    if (blockedDomainShieldKey == null || matchedDomain == null) return;
+
+    // Fire back action (closes the tab / navigates back out of the browser to home)
+    if (_blockTimer == null) {
+      final int delay = prefs.getInt(_blockDelaySecondsKey) ?? 0;
+      final String appType = _domainFromShieldKeyToAppType(blockedDomainShieldKey);
+
+      if (delay == 0) {
+        _executeBlock(appType, prefs);
+      } else {
+        _blockTimer = Timer(Duration(seconds: delay), () {
+          _executeBlock(appType, prefs);
+          _blockTimer = null;
+        });
+      }
+    }
+  }
+
+  String _domainFromShieldKeyToAppType(String shieldKey) {
+    switch (shieldKey) {
+      case 'is_youtube_shield_active':   return 'youtube';
+      case 'is_instagram_shield_active': return 'instagram';
+      case 'is_tiktok_shield_active':    return 'tiktok';
+      case 'is_facebook_shield_active':  return 'facebook';
+      case 'is_snapchat_shield_active':  return 'snapchat';
+      case 'is_linkedin_shield_active':  return 'linkedin';
+      default: return 'browser';
+    }
   }
 
   Future<void> _executeBlock(String appType, SharedPreferences prefs) async {
@@ -155,10 +245,12 @@ class AccessibilityServiceManager {
   }
 
   Future<bool> isServiceEnabled() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
     return await FlutterAccessibilityService.isAccessibilityPermissionEnabled();
   }
 
   Future<void> openAccessibilitySettings() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     await FlutterAccessibilityService.requestAccessibilityPermission();
   }
 }

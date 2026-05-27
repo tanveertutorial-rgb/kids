@@ -37,7 +37,7 @@ class FocusChart extends StatelessWidget {
                             child: Text(
                               labels[index],
                               style: TextStyle(
-                                color: Colors.white54,
+                                color: const Color(0xFF777777),
                                 fontSize: 10.sp,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -107,7 +107,7 @@ class FocusChart extends StatelessWidget {
           backDrawRodData: BackgroundBarChartRodData(
             show: true,
             toY: 20,
-            color: Colors.white.withOpacity(0.03),
+            color: Colors.black.withOpacity(0.04),
           ),
         ),
       ],
@@ -138,7 +138,7 @@ class FocusChart extends StatelessWidget {
         SizedBox(width: 6.w),
         Text(
           label,
-          style: TextStyle(color: Colors.white54, fontSize: 10.sp, fontWeight: FontWeight.bold),
+          style: TextStyle(color: const Color(0xFF777777), fontSize: 10.sp, fontWeight: FontWeight.bold),
         ),
       ],
     );
